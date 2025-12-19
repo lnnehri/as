@@ -1,0 +1,1419 @@
+counts <- read.table("/Users/lemannur/Downloads/GSE295399_GEO_countsraw_EOC.txt",
+                     header = TRUE,
+                     row.names = 1)
+dim(counts)
+colnames(counts)
+samples <- colnames(counts)
+samples
+library(GEOquery)
+
+gse <- getGEO("GSE295399", GSEMatrix = TRUE)
+pd <- pData(gse[[1]])
+
+if (!requireNamespace("BiocManager", quietly = TRUE))
+  install.packages("BiocManager")
+
+BiocManager::install("GEOquery")
+library(GEOquery)
+gse <- getGEO("GSE295399", GSEMatrix = TRUE)
+pd <- pData(gse[[1]])
+colnames(pd)
+
+benign_meta <- pd[pd$`histotype:ch1` %in% "BENIGN", ]
+nrow(benign_meta)
+benign_meta$geo_accession
+hgsc_meta <- pd[pd$`histotype:ch1` %in% "HGSC", ]
+nrow(hgsc_meta)
+hgsc_meta$geo_accession
+geo_cols <- colnames(exprs(gse[[1]]))
+head(geo_cols)
+geo_cols[1:20]
+counts_sub2 <- apply(counts_sub, 2, as.numeric)
+counts_sub2 <- data.matrix(counts_sub)
+pd$eoc_id <- sub("Tumor_", "", pd$title)
+pd$eoc_id[1:20]
+benign_eoc <- pd$eoc_id[pd$geo_accession %in% benign_ids]
+benign_eoc
+hgsc_eoc <- pd$eoc_id[pd$geo_accession %in% hgsc_ids]
+hgsc_eoc[1:10]
+use <- c(benign_eoc, hgsc_eoc)
+counts_sub <- counts[, use]
+dim(counts_sub)
+counts_sub2 <- data.matrix(counts_sub)
+condition <- factor(c(
+  rep("BENIGN", length(benign_eoc)),
+  rep("HGSC", length(hgsc_eoc))
+))
+library(DESeq2)
+
+dds <- DESeqDataSetFromMatrix(
+  countData = counts_sub2,
+  colData   = data.frame(condition = condition),
+  design    = ~ condition
+)
+
+dds <- DESeq(dds)
+
+res <- results(dds)
+resOrdered <- res[order(res$padj), ]
+
+head(resOrdered)
+# annotasyon için
+BiocManager::install("org.Hs.eg.db")
+
+library(org.Hs.eg.db)
+library(AnnotationDbi)
+
+ens_ids <- rownames(resOrdered)[1:20]
+gene_symbols <- mapIds(org.Hs.eg.db,
+                       keys = ens_ids,
+                       keytype = "ENSEMBL",
+                       column = "SYMBOL")
+
+gene_symbols
+genes_of_interest <- c(
+  "ZDHHC6","IRF9","TFCP2","BCL2L14","SLC36A4",
+  "SLC24A1","NPL","RPP38","DYNLL1","WDHD1",
+  "BTAF1","ARHGAP5","CADM1"
+)
+
+res_subset <- res[rownames(res) %in% genes_of_interest, ]
+res_subset
+BiocManager::install("org.Hs.eg.db")
+library(org.Hs.eg.db)
+library(AnnotationDbi)
+res$symbol <- mapIds(org.Hs.eg.db,
+                     keys = rownames(res),
+                     keytype = "ENSEMBL",
+                     column = "SYMBOL")
+res_subset <- res[res$symbol %in% genes_of_interest, ]
+res_subset
+
+
+# sadece lgsc + hgsc örnekleri
+use <- c(lgsc_eoc, hgsc_eoc)
+counts_sub <- counts[, use]
+
+condition <- factor(c(
+  rep("LGSC", length(lgsc_eoc)),
+  rep("HGSC", length(hgsc_eoc))
+))
+
+dds <- DESeqDataSetFromMatrix(countData = counts_sub2,
+                              colData   = data.frame(condition),
+                              design    = ~ condition)
+
+dds <- DESeq(dds)
+res <- results(dds)
+
+lgsc_meta <- pd[pd$`histotype:ch1` %in% "LGSC", ]
+lgsc_meta$geo_accession
+lgsc_eoc <- pd$eoc_id[pd$geo_accession %in% lgsc_meta$geo_accession]
+lgsc_eoc
+use <- c(lgsc_eoc, hgsc_eoc)
+length(use)
+counts_sub <- counts[, use]
+dim(counts_sub)
+counts_sub2 <- data.matrix(counts_sub)
+condition <- factor(c(
+  rep("LGSC", length(lgsc_eoc)),
+  rep("HGSC", length(hgsc_eoc))
+))
+table(condition)
+dds <- DESeqDataSetFromMatrix(
+  countData = counts_sub2,
+  colData   = data.frame(condition = condition),
+  design    = ~ condition
+)
+
+dds <- DESeq(dds)
+
+res_lgsc_hgsc <- results(dds)
+res_lgsc_hgsc <- res_lgsc_hgsc[order(res_lgsc_hgsc$padj), ]
+head(res_lgsc_hgsc)
+res_lgsc_hgsc$symbol <- mapIds(org.Hs.eg.db,
+                               keys = rownames(res_lgsc_hgsc),
+                               keytype = "ENSEMBL",
+                               column = "SYMBOL")
+genes_of_interest <- c(
+  "ZDHHC6","IRF9","TFCP2","BCL2L14","SLC36A4",
+  "SLC24A1","NPL","RPP38","DYNLL1","WDHD1",
+  "BTAF1","ARHGAP5","CADM1"
+)
+res_subset_lgsc_hgsc <- res_lgsc_hgsc[res_lgsc_hgsc$symbol %in% genes_of_interest, ]
+res_subset_lgsc_hgsc
+ccc_meta <- pd[pd$`histotype:ch1` %in% "CCC", ]
+ccc_meta$geo_accession
+ccc_eoc <- pd$eoc_id[pd$geo_accession %in% ccc_meta$geo_accession]
+ccc_eoc
+use <- c(ccc_eoc, hgsc_eoc)
+length(use)
+counts_sub <- counts[, use]
+counts_sub2 <- data.matrix(counts_sub)
+condition <- factor(c(
+  rep("CCC", length(ccc_eoc)),
+  rep("HGSC", length(hgsc_eoc))
+))
+dds <- DESeqDataSetFromMatrix(
+  countData = counts_sub2,
+  colData   = data.frame(condition = condition),
+  design    = ~ condition
+)
+
+dds <- DESeq(dds)
+
+res_ccc_hgsc <- results(dds)
+res_ccc_hgsc <- res_ccc_hgsc[order(res_ccc_hgsc$padj), ]
+head(res_ccc_hgsc)
+res_ccc_hgsc$symbol <- mapIds(org.Hs.eg.db,
+                              keys = rownames(res_ccc_hgsc),
+                              keytype = "ENSEMBL",
+                              column = "SYMBOL")
+res_subset_ccc_hgsc <- res_ccc_hgsc[res_ccc_hgsc$symbol %in% genes_of_interest, ]
+res_subset_ccc_hgsc
+
+sample_anno <- data.frame(
+  sample   = colnames(counts),
+  histotype = pd$`histotype:ch1`[match(colnames(counts), pd$eoc_id)]
+)
+
+head(sample_anno)
+table(sample_anno$histotype)
+# 13 gen
+genes_of_interest <- c(
+  "ZDHHC6","IRF9","TFCP2","BCL2L14","SLC36A4",
+  "SLC24A1","NPL","RPP38","DYNLL1","WDHD1",
+  "BTAF1","ARHGAP5","CADM1"
+)
+
+# ensembl eşleşmesi
+ens_ids <- rownames(res)[res$symbol %in% genes_of_interest]
+ens_ids
+length(ens_ids)
+mat_13 <- counts[ens_ids, ]
+dim(mat_13)
+mat_13[1:5, 1:5]
+histotype_vector <- sample_anno$histotype[match(colnames(mat_13_norm), sample_anno$sample)]
+table(histotype_vector)
+dds_full <- DESeqDataSetFromMatrix(
+  countData = counts2,
+  colData = sample_anno,
+  design = ~ histotype
+)
+vsd_full <- vst(dds_full, blind = TRUE)
+mat_full_norm <- assay(vsd_full)
+dim(mat_full_norm)
+ens_ids
+mat_13_full <- mat_full_norm[ens_ids, ]
+dim(mat_13_full)
+valid_ids <- intersect(ens_ids, rownames(mat_full_norm))
+valid_ids
+length(valid_ids)
+head(rownames(mat_full_norm))
+rownames(mat_full_norm) <- rownames(counts2)
+head(rownames(mat_full_norm))
+
+
+#en bastan
+counts <- read.delim(
+  "/Users/lemannur/Downloads/GSE295399_GEO_countsraw_EOC.txt",
+  row.names = 1,
+  check.names = FALSE
+)
+dim(counts)
+mode(counts)
+head(rownames(counts))
+head(colnames(counts))
+counts2 <- apply(counts, 2, as.numeric)
+counts2 <- as.matrix(counts2)
+rownames(counts2) <- rownames(counts)
+colnames(counts2) <- colnames(counts)
+mode(counts2)
+dim(counts2)
+head(counts2[,1:5])
+dim(sample_anno)
+head(sample_anno)
+table(sample_anno$histotype)
+library(DESeq2)
+
+dds_full <- DESeqDataSetFromMatrix(
+  countData = counts2,
+  colData = sample_anno,
+  design = ~ histotype
+)
+dds_full
+vsd_full <- vst(dds_full, blind = TRUE)
+mat_full_norm <- assay(vsd_full)
+dim(mat_full_norm)
+mat_full_norm[1:5, 1:5]
+genes_of_interest <- c(
+  "ENSG00000023041", "ENSG00000074621", "ENSG00000088986",
+  "ENSG00000095564", "ENSG00000100852", "ENSG00000121380",
+  "ENSG00000135457", "ENSG00000135838", "ENSG00000152464",
+  "ENSG00000180773", "ENSG00000182985", "ENSG00000198554",
+  "ENSG00000213928"
+)
+mat_13_full <- mat_full_norm[genes_of_interest, ]
+dim(mat_13_full)
+mat_13_full[1:5, 1:5]
+install.packages("RColorBrewer")
+library(RColorBrewer)
+install.packages("pheatmap")
+library(pheatmap)
+library(RColorBrewer)
+
+pheatmap(
+  mat_13_full,
+  scale = "row",
+  annotation_col = sample_anno["histotype"],
+  clustering_distance_rows = "correlation",
+  clustering_distance_cols = "correlation",
+  show_rownames = TRUE,
+  show_colnames = FALSE,
+  color = colorRampPalette(
+    rev(brewer.pal(n = 7, name = "RdYlBu"))
+  )(100)
+)
+library(DESeq2)
+
+pca_obj <- prcomp(t(mat_full_norm))
+pca_data <- data.frame(
+  PC1 = pca_obj$x[,1],
+  PC2 = pca_obj$x[,2],
+  histotype = sample_anno$histotype
+)
+library(ggplot2)
+
+ggplot(pca_data, aes(x = PC1, y = PC2, color = histotype)) +
+  geom_point(size = 3, alpha = 0.8) +
+  theme_bw() +
+  labs(title = "PCA — All Histotypes", x="PC1", y="PC2")
+ggplot(pca_data, aes(x = PC1, y = PC2, color = histotype)) +
+  geom_point(size = 3, alpha = 0.8) +
+  theme_bw() +
+  labs(
+    title = "PCA — All Histotypes",
+    x = "PC1",
+    y = "PC2"
+  )
+plot(1:10)
+while (dev.cur() > 1) dev.off()
+
+# PCA sadece 13 gen üzerinden
+pca_13 <- prcomp(t(mat_13_full), scale. = TRUE)
+
+# PCA data frame
+pca_13_data <- data.frame(
+  PC1 = pca_13$x[,1],
+  PC2 = pca_13$x[,2],
+  histotype = sample_anno$histotype
+)
+
+# Plot
+p <- ggplot(pca_13_data, aes(x = PC1, y = PC2, color = histotype)) +
+  geom_point(size = 3, alpha = 0.85) +
+  theme_bw() +
+  labs(
+    title = "PCA — 13 Gene Signature",
+    x = "PC1",
+    y = "PC2"
+  )
+
+print(p)
+# veri subset
+mat_13 = mat_full_norm[genes_of_interest, ]
+
+# transpoze edelim dataframe formatı için
+mat_13_t = as.data.frame(t(mat_13))
+
+# histotype ekle
+mat_13_t$histotype = sample_anno$histotype
+results_anova = lapply(colnames(mat_13_t)[1:13], function(g) {
+  formula = as.formula(paste(g, "~ histotype"))
+  model = aov(formula, data = mat_13_t)
+  summary(model)[[1]][["Pr(>F)"]][1]
+})
+
+names(results_anova) = colnames(mat_13_t)[1:13]
+results_anova
+anova_df = data.frame(
+  gene = names(results_anova),
+  p_value = unlist(results_anova)
+)
+
+# sıralama
+anova_df = anova_df[order(anova_df$p_value), ]
+anova_df
+anova_df$padj = p.adjust(anova_df$p_value, method = "BH")
+anova_df
+library(ggplot2)
+
+anova_df$log_p = -log10(anova_df$padj)
+
+ggplot(anova_df, aes(x = reorder(gene, log_p), y = log_p)) +
+  geom_col(fill = "steelblue") +
+  geom_text(aes(label = gene), 
+            hjust = -0.1, size = 3.5) +
+  coord_flip() +
+  theme_bw() +
+  labs(
+    title = "Significance of 13-gene panel across histotypes",
+    x = "Gene",
+    y = "-log10(FDR-adjusted p-value)"
+  )
+library(reshape2)
+
+m = melt(mat_13_t, id.vars = "histotype")
+colnames(m) = c("histotype", "gene", "value")
+
+ggplot(m, aes(x = histotype, y = value, fill = histotype)) +
+  geom_violin(trim = FALSE) +
+  geom_jitter(alpha = 0.25, size = 0.8, width = 0.2) +
+  facet_wrap(~ gene, scales = "free_y") +
+  theme_bw() +
+  theme(
+    legend.position = "none",
+    strip.text = element_text(size = 9, face = "bold")
+  ) +
+  labs(
+    title = "Expression distribution per gene and histotype",
+    y = "VST normalized expression"
+  )
+# symbols vardi: res nesnesinde
+symbol_map <- res$symbol
+names(symbol_map) <- rownames(res)
+mat_13_symbol <- mat_13_full   # önce kopya
+rownames(mat_13_symbol) <- symbol_map[rownames(mat_13_symbol)]
+library(reshape2)
+library(dplyr)
+
+mat_13_t <- as.data.frame(t(mat_13_symbol))
+mat_13_t$histotype <- sample_anno$histotype   # ekle
+mat_13_long <- melt(mat_13_t, id.vars = "histotype")
+colnames(mat_13_long) <- c("histotype", "gene", "value")
+library(ggplot2)
+
+ggplot(mat_13_long, aes(x = histotype, y = value, fill = histotype)) +
+  geom_violin(trim = FALSE, alpha = 0.8) +
+  geom_jitter(alpha = 0.25, size = 0.6, width = 0.2) +
+  facet_wrap(~ gene, scales = "free_y") +
+  theme_bw() +
+  theme(
+    legend.position = "none",
+    strip.text = element_text(size = 9, face = "bold"),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  ) +
+  labs(
+    title = "Expression distribution per histotype (13-gene panel)",
+    x = "Histotype",
+    y = "VST Expression"
+  )
+
+sig_genes <- anova_df[anova_df$padj < 0.05, ]
+sig_genes
+sig_gene_ids <- rownames(sig_genes)
+sig_gene_ids
+sig_table <- anova_df[anova_df$padj < 0.05, ]
+sig_table
+sig_ids <- rownames(sig_table)
+mat_sig <- mat_full_norm[sig_ids, ]
+library(reshape2)
+library(ggplot2)
+
+ggplot(long_sig, aes(x = histotype, y = expression, fill = histotype)) +
+  geom_violin(trim = FALSE, alpha = 0.8) +
+  geom_boxplot(width = 0.12, outlier.size = 0.5, alpha = 0.3) +
+  facet_wrap(~ gene, scales = "free_y") +
+  theme_bw() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    legend.position = "none"
+  ) +
+  labs(
+    title = "Significant genes — expression by histotype",
+    x = "Histotype",
+    y = "VST expression"
+  )
+gene_map <- data.frame(
+  gene = rownames(res),
+  symbol = res$symbol
+)
+long_sig$symbol <- gene_map$symbol[
+  match(long_sig$gene, gene_map$gene)
+]
+ggplot(long_sig, aes(x = histotype, y = expression, fill = histotype)) +
+  geom_violin(trim = FALSE, alpha = 0.8) +
+  geom_boxplot(width = 0.12, outlier.size = 0.5, alpha = 0.3) +
+  facet_wrap(~ symbol, scales = "free_y") +
+  theme_bw() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    legend.position = "none"
+  ) +
+  labs(
+    title = "Significant genes — expression by histotype",
+    x = "Histotype",
+    y = "VST expression"
+  )
+use <- sample_anno$histotype %in% c("HGSC", "BENIGN")
+dds_sub <- dds_full[, use]
+dds_sub$histotype <- droplevels(dds_sub$histotype)
+dds_sub <- DESeq(dds_sub)
+res_hgsc_benign <- results(dds_sub, contrast = c("histotype", "HGSC", "BENIGN"))
+res_hgsc_benign_7 <- res_hgsc_benign[rownames(res_hgsc_benign) %in% sig_ids, ]
+res_hgsc_benign_7[order(res_hgsc_benign_7$padj), ]
+#2 gen icin bakoyrum
+use <- sample_anno$histotype %in% c("HGSC", "BENIGN")
+labels <- factor(sample_anno$histotype[use] == "HGSC")
+wdhd1_exp <- as.numeric(mat_full_norm["ENSG00000198554", use])
+
+
+
+long_sig <- melt(mat_sig)
+colnames(long_sig) <- c("gene", "sample", "expression")
+
+long_sig$histotype <- sample_anno$histotype[
+  match(long_sig$sample, sample_anno$sample)
+]
+
+install.packages("pROC")
+library(pROC)
+npl_exp <- as.numeric(mat_full_norm["ENSG00000135838", use])
+
+roc_npl <- roc(labels, npl_exp)
+auc_npl <- auc(roc_npl)
+
+roc_npl
+auc_npl
+res_df <- as.data.frame(res_hgsc_benign)
+res_df$gene <- rownames(res_df)
+bubble_df <- res_df[res_df$gene %in% sig_ids, ]
+bubble_df$log_p <- -log10(bubble_df$pvalue)
+library(ggplot2)
+
+ggplot(bubble_df, aes(
+  x = symbol,
+  y = "HGSC_vs_BENIGN",
+  size = log_p,
+  color = log2FoldChange
+)) +
+  geom_point(alpha = 0.8) +
+  scale_color_gradient2(
+    low = "blue",
+    mid = "white",
+    high = "red",
+    midpoint = 0
+  ) +
+  theme_bw() +
+  labs(
+    title = "Bubble plot — DE genes in HGSC vs BENIGN",
+    x = "Gene",
+    y = ""
+  )
+
+combine_res <- function(res_obj, label) {
+  df <- as.data.frame(res_obj)
+  df$gene  <- rownames(df)
+  df$group <- label
+  df
+}
+
+big_df <- rbind(
+  combine_res(res_hgsc_benign, "HGSC_vs_BENIGN"),
+  combine_res(res_lgsc_hgsc,  "HGSC_vs_LGSC"),
+  combine_res(res_ccc_hgsc,   "HGSC_vs_CCC"),
+  combine_res(res_ec_hgsc,    "HGSC_vs_EC"),
+  combine_res(res_mc_hgsc,    "HGSC_vs_MC")
+)
+
+# EC + HGSC örneklerini seç
+use_ec <- c(
+  sample_anno$sample[sample_anno$histotype == "EC"],
+  sample_anno$sample[sample_anno$histotype == "HGSC"]
+)
+
+counts_ec <- counts2[, use_ec]
+anno_ec   <- sample_anno[sample_anno$sample %in% use_ec, ]
+
+dds_ec <- DESeqDataSetFromMatrix(
+  countData = counts_ec,
+  colData   = anno_ec,
+  design    = ~ histotype
+)
+
+dds_ec <- DESeq(dds_ec)
+res_ec_hgsc <- lfcShrink(
+  dds_ec,
+  coef = "histotype_HGSC_vs_EC",
+  type = "ashr"
+)
+
+res_ec_hgsc
+
+# MC + HGSC örneklerini seç
+use_mc <- c(
+  sample_anno$sample[sample_anno$histotype == "MC"],
+  sample_anno$sample[sample_anno$histotype == "HGSC"]
+)
+
+counts_mc <- counts2[, use_mc]
+anno_mc   <- sample_anno[sample_anno$sample %in% use_mc, ]
+
+dds_mc <- DESeqDataSetFromMatrix(
+  countData = counts_mc,
+  colData   = anno_mc,
+  design    = ~ histotype
+)
+
+dds_mc <- DESeq(dds_mc)
+res_mc_hgsc <- lfcShrink(
+  dds_mc,
+  coef = "histotype_HGSC_vs_MC",
+  type = "ashr"
+)
+
+res_mc_hgsc
+
+#tum deg sonuclari tek tabloda
+library(dplyr)
+
+# fonksiyon: DESeq sonuçlarından log2FC + padj çıkar
+extract_res <- function(res, name){
+  df <- as.data.frame(res)[genes_of_interest, c("log2FoldChange", "padj")]
+  df$gene <- rownames(df)
+  df$comparison <- name
+  return(df)
+}
+
+df1 <- extract_res(res_hgsc_benign, "HGSC_vs_BENIGN")
+df2 <- extract_res(res_lgsc_hgsc,   "LGSC_vs_HGSC")
+df3 <- extract_res(res_ccc_hgsc,    "HGSC_vs_CCC")
+df4 <- extract_res(res_ec_hgsc,     "HGSC_vs_EC")
+df5 <- extract_res(res_mc_hgsc,     "HGSC_vs_MC")
+
+bubble_df <- rbind(df1, df2, df3, df4, df5)
+resultsNames(dds_mc)
+install.packages("ashr")
+sig_genes <- c("ENSG00000198554","ENSG00000135838","ENSG00000074621",
+               "ENSG00000180773","ENSG00000121380","ENSG00000023041",
+               "ENSG00000182985")
+df_mc <- extract_res(res_mc_hgsc, "HGSC_vs_MC")
+bubble_all <- rbind(df_benign, df_lgsc, df_ccc, df_ec, df_mc)
+res_bot_hgsc <- results(dds_full, contrast = c("histotype", "HGSC", "BOT"))
+# opsiyonel shrink
+# res_bot_hgsc <- lfcShrink(dds_full, contrast = c("histotype", "HGSC", "BOT"), type = "normal")
+df_bot <- extract_res(res_bot_hgsc, "HGSC_vs_BOT")
+bubble_all <- rbind(df_benign, df_lgsc, df_ccc, df_ec, df_mc, df_bot)
+bubble_all$neglog10padj <- -log10(bubble_all$padj + 1e-12)
+
+library(ggplot2)
+
+ggplot(bubble_all, aes(
+  x = comparison,
+  y = gene,
+  size = neglog10padj,
+  color = log2FoldChange
+)) +
+  geom_point(alpha = 0.85) +
+  scale_color_gradient2(
+    low = "blue",
+    mid = "white",
+    high = "red",
+    midpoint = 0
+  ) +
+  theme_bw() +
+  labs(
+    x = "",
+    y = "",
+    color = "log2FC",
+    size = "-log10(adj p-value)",
+    title = "Differential Expression Across Histotypes — 7 Gene Panel"
+  ) +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    text = element_text(size = 14)
+  )
+genes_of_interest <- c(
+  "ENSG00000198554","ENSG00000135838","ENSG00000074621",
+  "ENSG00000180773","ENSG00000121380","ENSG00000023041",
+  "ENSG00000182985"
+)
+
+gene_symbols <- c(
+  "WDHD1","NPL","SLC24A1",
+  "SLC36A4","BCL2L14","ZDHHC6","IRF9"
+)
+
+# mapping dataframe oluştur
+vdf <- data.frame(gene = genes_of_interest, symbol = gene_symbols, stringsAsFactors = FALSE)
+bubble_all$symbol <- vdf$symbol[match(bubble_all$gene, vdf$gene)]
+ggplot(bubble_all, aes(
+  x = comparison,
+  y = symbol,   # artık gen isimleri
+  size = neglog10padj,
+  color = log2FoldChange
+)) +
+  geom_point(alpha = 0.85) +
+  scale_color_gradient2(low = "blue", mid = "white", high = "red", midpoint = 0) +
+  theme_bw() +
+  labs(
+    x = "",
+    y = "",
+    color = "log2FC",
+    size = "-log10(adj p-value)",
+    title = "Differential Expression Across Histotypes — 7 Gene Panel"
+  ) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1), text = element_text(size = 14))
+# Örnek: DESeq sonuçlarından 7 gen için log2FC ve padj alındı varsayımı
+# res_hgsc_benign, res_lgsc_hgsc, res_ccc_hgsc, res_ec_hgsc, res_mc_hgsc
+
+library(dplyr)
+
+# Fonksiyon: DESeq sonuçlarını temizle ve gen isimlerini ekle
+extract_res <- function(res, name, ref="HGSC") {
+  df <- as.data.frame(res)[genes_of_interest, c("log2FoldChange", "padj")]
+  df$gene <- rownames(df)
+  df$comparison <- name
+  
+  # HGSC referanslı log2FC ayarı
+  # Eğer ref HGSC değilse log2FC yönünü ters çevir
+  if (!grepl(ref, name)) {
+    df$log2FoldChange <- -df$log2FoldChange
+  }
+  
+  return(df)
+}
+
+# Tüm karşılaştırmaları çek ve birleştir
+df1 <- extract_res(res_hgsc_benign, "HGSC_vs_BENIGN")
+df2 <- extract_res(res_lgsc_hgsc,   "LGSC_vs_HGSC")
+df3 <- extract_res(res_ccc_hgsc,    "HGSC_vs_CCC")
+df4 <- extract_res(res_ec_hgsc,     "HGSC_vs_EC")
+df5 <- extract_res(res_mc_hgsc,     "HGSC_vs_MC")
+
+bubble_all <- bind_rows(df1, df2, df3, df4, df5)
+genes <- c(
+  "CCND1","CDH1","ELF3","FOXA1","GATA3","GRHL2","KRT8","LMX1B",
+  "MLPH","NCOA3","PIEZO1","RXRA","TFAP2C","TLE3","YWHAZ","ZMIZ1"
+)
+res_hgsc_benign_df <- as.data.frame(res_hgsc_benign)
+res_hgsc_benign_df$gene <- rownames(res_hgsc_benign_df)
+res_hgsc_benign_subset <- res_hgsc_benign_df %>% 
+  filter(gene %in% genes) %>%
+  mutate(significant = ifelse(padj < 0.05, "YES", "NO"))
+
+# Gen isimlerini ekle (symbol mapping)
+bubble_all$symbol <- vdf[bubble_all$gene, "symbol"]
+library(ggplot2)
+
+ggplot(bubble_all, aes(x=comparison, y=symbol)) +
+  geom_point(aes(size = -log10(padj), color = log2FoldChange)) +
+  scale_color_gradient2(low = "blue", mid = "white", high = "red", midpoint = 0) +
+  theme_bw() +
+  labs(x="Comparison", y="Gene", color="log2FC (HGSC ref)", size="-log10(p-adj)",
+       title="Gene expression across histotypes (HGSC reference)") +
+  theme(axis.text.x = element_text(angle=45, hjust=1))
+# genes_of_interest 13 gen içeriyorsa
+genes_of_interest <- c(
+  "ENSG00000023041", "ENSG00000074621", "ENSG00000088986", "ENSG00000095564",
+  "ENSG00000100852", "ENSG00000121380", "ENSG00000135457", "ENSG00000135838",
+  "ENSG00000152464", "ENSG00000180773", "ENSG00000182985", "ENSG00000198554",
+  "ENSG00000213928"
+)
+
+vdf <- data.frame(
+  gene = genes_of_interest,
+  symbol = c("ZDHHC6", "SLC24A1", "DYNLL1", "BTAF1", "ARHGAP5",
+             "BCL2L14", "TFCP2", "NPL", "RPP38", "SLC36A4",
+             "CADM1", "WDHD1", "IRF9"),
+  stringsAsFactors = FALSE
+)
+rownames(vdf) <- vdf$gene
+
+
+bubble_df$symbol <- gene_map$symbol[
+  match(bubble_df$gene, gene_map$gene)
+]
+
+
+###chip-seq datasindan bakiyorum
+install.packages("tidyverse")
+library(tidyverse)
+library(tidyverse)
+
+peaks <- read_tsv(
+  "/Users/lemannur/Downloads/GSM2574806_SL116135_macs_peaks.narrowPeak",
+  col_names = FALSE,
+  comment = "#"
+)colnames(peaks) <- c(
+  "chrom", "start", "end", "name", "score",
+  "strand", "signalValue", "pValue", "qValue", "peak"
+)
+
+colnames(peaks) <- c(
+  "chrom", "start", "end", "name", "score",
+  "strand", "signalValue", "pValue", "qValue", "peak"
+)
+head(peaks)
+peaks <- peaks %>%
+  mutate(length = end - start)
+summary(peaks$length)
+peaks %>%
+  ggplot(aes(length)) +
+  geom_histogram(bins = 50) +
+  labs(
+    title = "WDHD1 ChIP-seq Peak Length Distribution",
+    x = "Peak length (bp)",
+    y = "Count"
+  )
+top10_signal <- peaks %>%
+  arrange(desc(signalValue)) %>%
+  head(10)
+
+top10_signal
+install.packages("biomaRt")
+library(biomaRt)
+mart <- useMart(
+  biomart = "ENSEMBL_MART_ENSEMBL",
+  dataset = "hsapiens_gene_ensembl",
+  host = "grch37.ensembl.org"
+)
+install.packages("biomaRt", dependencies = TRUE)
+if (!requireNamespace("BiocManager", quietly = TRUE))
+  install.packages("BiocManager")
+
+BiocManager::install("biomaRt")
+mart <- useMart(
+  biomart = "ENSEMBL_MART_ENSEMBL",
+  dataset = "hsapiens_gene_ensembl",
+  host = "grch37.ensembl.org"
+)
+mart <- useMart(
+  biomart = "ENSEMBL_MART_ENSEMBL",
+  dataset = "hsapiens_gene_ensembl",
+  host = "https://grch37.ensembl.org"
+)
+peak_genes <- getBM(
+  attributes = c(
+    "chromosome_name",
+    "start_position",
+    "end_position",
+    "external_gene_name"
+  ),
+  filters = c("chromosome_name", "start", "end"),
+  values = list(
+    gsub("chr", "", top10_signal$chrom),
+    top10_signal$start,
+    top10_signal$end
+  ),
+  mart = mart
+)
+peak_genes
+write.csv(
+  top10_signal,
+  "/Users/lemannur/Desktop/WDHD1_top10_signal_peaks.csv",
+  row.names = FALSE
+)
+dim(peak_genes)
+write.csv(
+  peak_genes,
+  "/Users/lemannur/Desktop/WDHD1_top10_peak_genes.csv",
+  row.names = FALSE
+)
+all_peaks <- peaks %>%
+  mutate(chrom2 = gsub("chr", "", chrom))
+all_peak_genes <- getBM(
+  attributes = c(
+    "chromosome_name",
+    "start_position",
+    "end_position",
+    "external_gene_name"
+  ),
+  filters = c("chromosome_name", "start", "end"),
+  values = list(
+    all_peaks$chrom2,
+    all_peaks$start,
+    all_peaks$end
+  ),
+  mart = mart
+)
+head(all_peak_genes)
+dim(all_peak_genes)
+all_peak_genes2 <- all_peak_genes %>%
+  rename(chrom = chromosome_name) %>%
+  select(external_gene_name, chrom, start_position, end_position)
+all_peak_genes <- as_tibble(all_peak_genes)
+library(dplyr)
+head(all_peak_genes2)
+dim(all_peak_genes2)
+merged <- peaks %>%
+  mutate(chrom2 = gsub("chr", "", chrom)) %>%
+  inner_join(
+    all_peak_genes2,
+    by = c("chrom2" = "chrom", "start" = "start_position")
+  )
+dim(merged)
+head(merged)
+gene_binding_strength <- merged %>%
+  group_by(external_gene_name) %>%
+  summarise(
+    n_peaks = n(),
+    total_signal = sum(signalValue),
+    mean_signal = mean(signalValue)
+  ) %>%
+  arrange(desc(total_signal))
+head(gene_binding_strength, 20)
+if (!requireNamespace("BiocManager", quietly = TRUE))
+  install.packages("BiocManager")
+
+BiocManager::install("ChIPseeker")
+BiocManager::install("TxDb.Hsapiens.UCSC.hg19.knownGene")
+BiocManager::install("org.Hs.eg.db")
+library(ChIPseeker)
+library(TxDb.Hsapiens.UCSC.hg19.knownGene)
+library(org.Hs.eg.db)
+peak_gr <- makeGRangesFromDataFrame(peaks, 
+                                    seqnames.field = "chrom",
+                                    start.field = "start",
+                                    end.field = "end"
+)
+peak_anno <- annotatePeak(
+  peak_gr,
+  TxDb = TxDb.Hsapiens.UCSC.hg19.knownGene,
+  tssRegion = c(-3000, 3000),
+  annoDb = "org.Hs.eg.db"
+)
+peak_anno_df <- as.data.frame(peak_anno)
+peak_anno_df
+promoter_hits <- peak_anno_df %>%
+  filter(grepl("Promoter", annotation)) %>%
+  group_by(SYMBOL) %>%
+  summarise(n_peaks = n()) %>%
+  arrange(desc(n_peaks))
+head(promoter_hits, 20)
+table(peak_anno_df$annotation)
+peak_full <- peaks %>%
+  dplyr::select(chrom, start, end, signalValue) %>%
+  dplyr::left_join(
+    peak_anno_df %>% 
+      dplyr::select(seqnames, start, end, SYMBOL, annotation),
+    by = c("chrom" = "seqnames", "start" = "start", "end" = "end")
+  )
+dim(peak_full)
+head(peak_full)
+gene_signal <- peak_full %>%
+  group_by(SYMBOL) %>%
+  summarise(
+    n_peaks = n(),
+    total_signal = sum(signalValue, na.rm = TRUE),
+    mean_signal = mean(signalValue, na.rm = TRUE)
+  ) %>%
+  arrange(desc(total_signal))
+head(gene_signal, 20)
+write.csv(
+  peak_full,
+  "/Users/lemannur/Downloads/WDHD1_peak_full.csv",
+  row.names = FALSE
+)
+write.csv(
+  gene_signal,
+  "/Users/lemannur/Downloads/WDHD1_gene_signal.csv",
+  row.names = FALSE
+)
+file.exists("/Users/lemannur/Downloads/WDHD1_peak_full.csv")
+file.exists("/Users/lemannur/Downloads/WDHD1_gene_signal.csv")
+
+
+
+library(biomaRt)
+
+mart <- useMart("ensembl", dataset = "hsapiens_gene_ensembl")
+
+map <- getBM(
+  attributes = c("ensembl_gene_id", "hgnc_symbol"),
+  filters = "ensembl_gene_id",
+  values = rownames(res_hgsc_benign),
+  mart = mart
+)
+res_hgsc_benign_df <- res_hgsc_benign_df %>%
+  left_join(map, by = "ensembl_gene_id")
+
+res_hgsc_benign_df <- res_hgsc_benign_df %>%
+  left_join(map, by = "ensembl_gene_id")
+
+res_hgsc_benign_subset <- res_hgsc_benign_df %>%
+  filter(hgnc_symbol %in% genes) %>%
+  mutate(significant = ifelse(padj < 0.05, "YES", "NO"))
+
+genes2 <- c(
+  "SUMO1P1","ZMYND8","FANK1","GSE1","NCOA3","SULF2","GRHL2","MIR21","KRT8",
+  "BCAS3","PPP1R12B","FOXA1","TLE3","LINC01270","YWHAZ","RXRA","LMX1B","ZMIZ1",
+  "CCND1","ZNF184","ELF3","TRIM7","IRF2BPL","TFAP2C","PIEZO1","MARCHF10","NRCAM",
+  "H4C8","SEPTIN9","ZFHX3","CDH1","MLPH","DPPA2P3","GATA3","TOB1","WWC1","EVL",
+  "DLG2","DIRC3","N4BP3","GAPVD1","CD180","SH3GL1","TSC22D2","IER5L","SHANK2",
+  "LINC00052","CALML5","ZNF341","TNFRSF11B","SDK1","ZNF213","GTF2I","NIBAN2",
+  "GADD45B","HMGN4","ATP23","EMP2","IER5","ABCC3","SULT2B1","MIR5093","LINC00111",
+  "PKP4","FAM83A","VPS13B","LINC02913","BAIAP2","PTMA","JARID2"
+)
+hgsc_benign_df <- as.data.frame(res_hgsc_benign)
+hgsc_benign_df$ensembl_gene_id <- rownames(hgsc_benign_df)
+
+hgsc_benign_df <- hgsc_benign_df %>%
+  left_join(map, by = "ensembl_gene_id")
+hgsc_benign_subset2 <- hgsc_benign_df %>%
+  filter(hgnc_symbol %in% genes2) %>%
+  mutate(significant = ifelse(padj < 0.05, "YES", "NO"))
+significant_genes <- hgsc_benign_subset2[hgsc_benign_subset2$significant == "YES",
+                                         c("hgnc_symbol", "log2FoldChange", "padj")]
+dim(significant_genes)
+
+library(ggplot2)
+
+plot_df <- significant_genes
+plot_df$direction <- ifelse(plot_df$log2FoldChange > 0, "Up", "Down")
+
+ggplot(plot_df, aes(x = reorder(hgnc_symbol, log2FoldChange), 
+                    y = log2FoldChange, 
+                    fill = direction)) +
+  geom_col(width = 0.7) +
+  geom_text(aes(label = round(log2FoldChange, 2)), 
+            hjust = ifelse(plot_df$log2FoldChange > 0, -0.2, 1.2),
+            size = 4) +
+  scale_fill_manual(values = c("Up" = "tomato", "Down" = "steelblue")) +
+  coord_flip() +
+  labs(
+    title = "Significant DE Genes in HGSC vs Benign",
+    x = "Gene",
+    y = "log2 Fold Change"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(legend.position = "none")
+
+#lgsc ile bkaiyor
+lgsc_df <- as.data.frame(res_lgsc_hgsc)
+lgsc_df$ensembl_gene_id <- rownames(lgsc_df)
+
+lgsc_df <- lgsc_df %>%
+  left_join(map, by = "ensembl_gene_id")
+lgsc_subset <- lgsc_df %>%
+  filter(hgnc_symbol %in% genes2) %>%
+  mutate(significant = ifelse(padj < 0.05, "YES", "NO"))
+lgsc_sig <- lgsc_subset[lgsc_subset$significant == "YES",
+                        c("hgnc_symbol","log2FoldChange","padj")]
+library(ggplot2)
+
+plot_df <- lgsc_sig
+plot_df$direction <- ifelse(plot_df$log2FoldChange > 0, "Up in HGSC", "Down in HGSC")
+
+ggplot(plot_df, aes(x = reorder(hgnc_symbol, log2FoldChange),
+                    y = log2FoldChange,
+                    fill = direction)) +
+  geom_col(width = 0.7) +
+  geom_text(aes(label = round(log2FoldChange, 2)),
+            hjust = ifelse(plot_df$log2FoldChange > 0, -0.2, 1.2),
+            size = 4) +
+  scale_fill_manual(values = c("Up in HGSC" = "tomato",
+                               "Down in HGSC" = "steelblue")) +
+  coord_flip() +
+  labs(
+    title = "Significant DE Genes: HGSC vs LGSC",
+    x = "Gene",
+    y = "log2 Fold Change"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(legend.position = "none")
+
+ccc_df <- as.data.frame(res_ccc_hgsc)
+ccc_df$ensembl_gene_id <- rownames(ccc_df)
+
+ccc_df <- ccc_df %>%
+  left_join(map, by = "ensembl_gene_id")
+
+ccc_subset <- ccc_df %>%
+  filter(hgnc_symbol %in% genes2) %>%
+  mutate(significant = ifelse(padj < 0.05, "YES", "NO"))
+ccc_sig <- ccc_subset[ccc_subset$significant == "YES",
+                      c("hgnc_symbol","log2FoldChange","padj")]
+top20 <- ccc_sig %>%
+  arrange(padj) %>%
+  head(20) %>%
+  mutate(direction = ifelse(log2FoldChange > 0, "Up in HGSC", "Up in CCC"))
+
+ggplot(top20, aes(x = reorder(hgnc_symbol, log2FoldChange), 
+                  y = log2FoldChange,
+                  fill = direction)) +
+  geom_col(width = 0.7) +
+  coord_flip() +
+  scale_fill_manual(values = c("Up in HGSC" = "tomato", "Up in CCC" = "steelblue")) +
+  labs(
+    title = "HGSC vs CCC – Top 20 Significant Genes",
+    x = "Gene",
+    y = "log2 Fold Change"
+  ) +
+  theme_minimal(base_size = 14)
+sig_genes <- ccc_sig$hgnc_symbol
+get_cor <- function(expr_mat, genes, wdhd1_name) {
+  wdhd1_vec <- expr_mat[wdhd1_name, ]
+  result <- data.frame()
+  
+  for (g in genes) {
+    if (g %in% rownames(expr_mat)) {
+      cor_test <- cor.test(wdhd1_vec, expr_mat[g, ], method = "pearson")
+      result <- rbind(result, data.frame(
+        gene = g,
+        r = cor_test$estimate,
+        p = cor_test$p.value
+      ))
+    }
+  }
+  
+  result
+}
+sig_genes <- hgsc_benign_subset2$hgnc_symbol
+wdhd1_hgsc  <- res_hgsc_benign[rownames(res_hgsc_benign) == "ENSG00000154832", "log2FoldChange"]
+wdhd1_lgsc  <- res_lgsc_hgsc[rownames(res_lgsc_hgsc) == "ENSG00000154832", "log2FoldChange"]
+wdhd1_ccc   <- res_ccc_hgsc[rownames(res_ccc_hgsc) == "ENSG00000154832", "log2FoldChange"]
+
+#
+norm_expr <- counts(dds, normalized = TRUE)
+genes <- c(
+  "SUMO1P1","ZMYND8","FANK1","GSE1","NCOA3","SULF2","GRHL2","MIR21","KRT8","BCAS3",
+  "PPP1R12B","FOXA1","TLE3","LINC01270","YWHAZ","RXRA","LMX1B","ZMIZ1","CCND1",
+  "ZNF184","ELF3","TRIM7","IRF2BPL","TFAP2C","PIEZO1","MARCHF10","NRCAM","H4C8",
+  "SEPTIN9","ZFHX3","CDH1","MLPH","DPPA2P3","GATA3","TOB1","WWC1","EVL","DLG2",
+  "DIRC3","N4BP3","GAPVD1","CD180","SH3GL1","TSC22D2","IER5L","SHANK2","LINC00052",
+  "CALML5","ZNF341","TNFRSF11B","SDK1","ZNF213","GTF2I","NIBAN2","GADD45B","HMGN4",
+  "ATP23","EMP2","IER5","ABCC3","SULT2B1","MIR5093","LINC00111","PKP4","FAM83A",
+  "VPS13B","LINC02913","BAIAP2","PTMA","JARID2"
+)
+genes_present <- genes[genes %in% rownames(norm_expr)]
+cor_values <- sapply(
+  genes_present,
+  function(g) cor(
+    as.numeric(norm_expr["WDHD1", ]),
+    as.numeric(norm_expr[g, ]),
+    method = "spearman"
+  )
+)
+
+norm_expr_df <- norm_expr %>%
+  as.data.frame() %>%
+  tibhead(norm_expr_df)
+dim(norm_expr_df)
+ble::rownames_to_column("ensembl_gene_id")
+norm_expr_annot <- norm_expr_df %>%
+  left_join(map_df, by = "ensembl_gene_id")
+wdhd1_row <- norm_expr_annot %>%
+  filter(hgnc_symbol == "WDHD1")
+subset_expr <- norm_expr_annot %>%
+  filter(hgnc_symbol %in% genes_interest | hgnc_symbol == "WDHD1")
+expr_mat <- as.matrix(subset_expr[, -c(1, 2)])
+res_lgsc_hgsc_df <- as.data.frame(res_lgsc_hgsc)
+res_lgsc_hgsc_df$ensembl_gene_id <- rownames(res_lgsc_hgsc_df)
+
+res_lgsc_hgsc_df <- merge(
+  res_lgsc_hgsc_df,
+  map_df[, c("ensembl_gene_id","hgnc_symbol")],
+  by = "ensembl_gene_id",
+  all.x = TRUE
+)
+lgsc_sig <- subset(
+  res_lgsc_hgsc_df,
+  hgnc_symbol %in% genes_interest & 
+    !is.na(padj) & 
+    padj < 0.05
+)
+lgsc_sig_small <- lgsc_sig[, c("hgnc_symbol", "log2FoldChange", "padj")]
+lgsc_sig_small
+
+lgsc_sig_small$cor_with_WDHD1 <- wdhd1_cor_vector[ lgsc_sig_small$hgnc_symbol ]
+lgsc_sig_small
+
+library(ggplot2)
+
+ggplot(lgsc_sig_small, aes(x = cor_with_WDHD1, 
+                           y = log2FoldChange,
+                           label = hgnc_symbol)) +
+  geom_point(aes(color = padj), size = 4) +
+  geom_text(vjust = -1) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  scale_color_gradient(low = "red", high = "blue") +
+  theme_minimal() +
+  labs(
+    title = "WDHD1 Korelasyonu vs Gen Ekspresyonu (LGSC vs HGSC)",
+    x = "WDHD1 korelasyonu",
+    y = "log2 Fold Change"
+  )
+library(ggplot2)
+
+ggplot(lgsc_sig_small, aes(x = cor_with_WDHD1, 
+                           y = log2FoldChange,
+                           label = hgnc_symbol)) +
+  geom_point(aes(color = padj), size = 4) +
+  geom_text(vjust = -1) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  scale_color_gradient(low = "red", high = "blue") +
+  theme_minimal() +
+  labs(
+    title = "Correlation of WDHD1 with Differentially Expressed Genes",
+    subtitle = "LGSC vs HGSC",
+    x = "Correlation with WDHD1",
+    y = "log2 Fold Change",
+    color = "Adjusted p-value"
+  )
+
+
+top_pos_no_wdhd1 <- cor_table %>%
+  filter(gene != "WDHD1") %>%
+  arrange(desc(correlation)) %>%
+  head(10)
+
+top_neg_no_wdhd1 <- cor_table %>%
+  filter(gene != "WDHD1") %>%
+  arrange(correlation) %>%
+  head(10)
+
+library(ggplot2)
+library(ggrepel)
+
+lgsc_sig_small$label <- paste0(
+  lgsc_sig_small$hgnc_symbol, 
+  "\nFC=", round(lgsc_sig_small$log2FoldChange, 2)
+)
+
+ggplot(lgsc_sig_small, aes(
+  x = cor_with_WDHD1, 
+  y = log2FoldChange,
+  label = label
+)) +
+  geom_point(aes(color = padj), size = 5) +
+  geom_text_repel(size = 4.2, max.overlaps = 50) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  scale_color_gradient(low = "red", high = "blue") +
+  theme_minimal() +
+  labs(
+    title = "Correlation of WDHD1 with Differentially Expressed Genes",
+    subtitle = "LGSC vs HGSC",
+    x = "Correlation with WDHD1",
+    y = "log2 Fold Change",
+    color = "Adjusted p-value"
+  )
+
+#depmapten bakiyorum
+setwd("~/Downloads")
+n4bp3_df  <- read.csv("depmap-N4BP3 Expression Public 25Q3.csv")
+jarid2_df <- read.csv("JARID2 Expression Public 25Q3.csv")
+wdhd1_df  <- read.csv("WDHD1 Expression Public 25Q3.csv")
+head(n4bp3_df)
+head(jarid2_df)
+head(wdhd1_df)
+# N4BP3 ovarian subset
+n4bp3_ov <- subset(n4bp3_df, Lineage == "Ovary/Fallopian Tube")
+
+# JARID2 ovarian subset
+jarid2_ov <- subset(jarid2_df, Lineage == "Ovary/Fallopian Tube")
+
+# WDHD1 ovarian subset
+wdhd1_ov <- subset(wdhd1_df, Lineage == "Ovary/Fallopian Tube")
+fc_df <- data.frame(
+  Gene = c("JARID2", "N4BP3", "WDHD1"),
+  log2FC = c(-0.85, -1.24, 1.27)
+)
+
+ggplot(exp_all, aes(x = Gene, y = Expression, fill = Gene)) +
+  geom_boxplot(alpha = 0.5, outlier.shape = NA) +
+  geom_jitter(width = 0.2, size = 2, alpha = 0.7) +
+  
+  geom_text(
+    data = fc_df,
+    aes(
+      x = Gene,
+      y = max(exp_all$Expression) + 0.3,   # kutunun üstüne yaz
+      label = paste0("log2FC = ", log2FC)
+    ),
+    color = "black",
+    size = 5
+  ) +
+  
+  theme_minimal() +
+  labs(
+    title = "Expression in Ovarian / Fallopian Tube Cell Lines",
+    subtitle = "With differential log2FC (LGSC vs HGSC)",
+    x = "",
+    y = "Expression (log-scale)"
+  ) +
+  theme(
+    legend.position = "none",
+    text = element_text(size = 14)
+  )
+calc_depmap_logfc <- function(df, gene_name) {
+  df %>% 
+    mutate(
+      rel_logFC = Expression.Public.25Q3 - median(Expression.Public.25Q3),
+      up_down = ifelse(rel_logFC > 0, "UP", "DOWN")
+    ) %>%
+    mutate(Gene = gene_name)
+}
+wdhd1_df2 <- calc_depmap_logfc(wdhd1_df, "WDHD1")
+n4bp3_df2 <- calc_depmap_logfc(n4bp3_df, "N4BP3")
+jarid2_df2 <- calc_depmap_logfc(jarid2_df, "JARID2")
+exp_all2 <- bind_rows(wdhd1_df2, n4bp3_df2, jarid2_df2)
+
+ggplot(exp_all2, aes(x = Gene, y = Expression.Public.25Q3, fill = up_down)) +
+  geom_boxplot(alpha = 0.4, outlier.shape = NA) +
+  geom_jitter(
+    aes(color = up_down),
+    width = 0.18, 
+    size = 2, 
+    alpha = 0.7
+  ) +
+  theme_minimal() +
+  labs(
+    title = "DepMap expression + pseudo logFC direction",
+    subtitle = "Based on gene-wise deviation from median",
+    y = "Expression",
+    x = ""
+  ) +
+  scale_fill_manual(values = c("UP" = "red", "DOWN" = "blue")) +
+  scale_color_manual(values = c("UP" = "red", "DOWN" = "blue")) +
+  theme(
+    legend.position = "none",
+    text = element_text(size = 14)
+  )
+
+##artik elimdeki candidate genin splicelerini alcam
+if (!requireNamespace("BiocManager", quietly = TRUE))
+  install.packages("BiocManager")
+
+BiocManager::install("TCGAbiolinks")
+library(TCGAbiolinks)
+query <- GDCquery(
+  project = "TCGA-OV",
+  data.category = "Transcriptome Profiling",
+  data.type = "Splice Junction Quantification"
+)
+GDCdownload(query)
+
+query <- GDCquery(
+  project = "TCGA-OV",
+  data.category = "Transcriptome Profiling",
+  data.type = "Gene Expression Quantification",
+  workflow.type = "STAR - Counts"
+)
+GDCdownload(query)
+data <- GDCprepare(query)
+wdhd1 <- data[grep("WDHD1", rownames(data)), ]
+wdhd1_exp <- as.numeric(wdhd1)
+mat <- assay(data, "fpkm_unstrand")
+wdhd1_row <- mat[grep("WDHD1", rownames(mat)), ]
+wdhd1_row
+wdhd1_exp <- as.numeric(wdhd1_row)
+wdhd1_row <- mat[grep("ENSG00000100802", rownames(mat)), ]
+length(wdhd1_row)
+wdhd1_exp <- as.numeric(wdhd1_row)
+df_wdhd1 <- data.frame(
+  sample = colnames(mat),
+  wdhd1_expr = wdhd1_exp
+)
+head(df_wdhd1)
+#artik OV hastalarinin wdhd1 degeleri var, simdi bunlari split ediyorum dusuk yuksek olarak
+median_val <- median(df_wdhd1$wdhd1_expr, na.rm = TRUE)
+
+df_wdhd1$group <- ifelse(
+  df_wdhd1$wdhd1_expr >= median_val,
+  "high",
+  "low"
+)
+
+table(df_wdhd1$group)
+#hasta profillerini aliyoruz
+
+
+clin <- GDCquery_clinic(project = "TCGA-OV", type = "clinical")
+
+head(clin)
+df_wdhd1$patient <- substr(df_wdhd1$sample, 1, 12)
+merged <- merge(
+  df_wdhd1,
+  clin,
+  by.x = "patient",
+  by.y = "bcr_patient_barcode"
+)
+nrow(merged)
+merged$time <- ifelse(
+  is.na(merged$days_to_death),
+  merged$days_to_last_follow_up,
+  merged$days_to_death
+)
+
+merged$event <- ifelse(
+  merged$vital_status == "Dead",
+  1,
+  0
+)
+library(survival)
+
+fit <- survfit(
+  Surv(time, event) ~ group,
+  data = merged
+)
+
+fit
+survdiff(Surv(time, event) ~ group, data = merged)
+q1 <- quantile(df_wdhd1$wdhd1_expr, 0.25)
+q3 <- quantile(df_wdhd1$wdhd1_expr, 0.75)
+df_wdhd1$group_q <- ifelse(
+  df_wdhd1$wdhd1_expr <= q1, "low",
+  ifelse(df_wdhd1$wdhd1_expr >= q3, "high", NA)
+)
+df_q <- df_wdhd1[!is.na(df_wdhd1$group_q), ]
+df_q$patient <- substr(df_q$sample, 1, 12)
+
+merged_q <- merge(
+  df_q,
+  clin,
+  by.x = "patient",
+  by.y = "bcr_patient_barcode"
+)
+merged_q$time <- ifelse(
+  is.na(merged_q$days_to_death),
+  merged_q$days_to_last_follow_up,
+  merged_q$days_to_death
+)
+
+merged_q$event <- ifelse(
+  is.na(merged_q$days_to_death),
+  0,
+  1
+)
+fit_q <- survfit(Surv(time, event) ~ group_q, data = merged_q)
+summary(fit_q)
+plot(fit_q, col=c("red","blue"))
+survdiff(Surv(time, event) ~ group_q, data = merged_q)
+
+#simdi AS ye geciyorum
+query <- GDCquery(
+  project = "TCGA-OV",
+  data.category = "Transcriptome Profiling",
+  data.type = "Splice Junction Quantification"
+)
+GDCdownload(query)
+
+BiocManager::install("recount3")
+library(recount3)
+human_projects <- available_projects()
+subset(human_projects, project == "TCGA-OV")
+
+human_projects <- available_projects()
+subset(human_projects, project == "TCGA")
+human_projects <- available_projects()
+install.packages("UCSCXenaTools")
+library(UCSCXenaTools)
+ov <- XenaDatasets("tcga")
+subset(ov, grepl("splice", ov))
+BiocManager::install("UCSCXenaTools")
+library(UCSCXenaTools)
+
